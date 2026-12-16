@@ -1,0 +1,40 @@
+# Somente o projeto ativo. A pasta de trabalho tamb?m cont?m vers?es anteriores.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LEIA-ME.md
+!/comtrole_do_dispositivo.py
+!/controle_remoto_pc.py
+!/video_rtc.py
+!/celulares.py
+!/transferencias.py
+!/teste_transferencias.py
+!/teste_celulares.py
+!/teste_rtc_local.py
+!/controle_dispositivo.ico
+!/Iniciar Expo.bat
+!/Iniciar Programa PC.bat
+!/Gerar EXE PC.bat
+!/Gerar APK.bat
+!/baixar-apk.cjs
+!/docs/
+/docs/*
+!/docs/conexao.png
+!/docs/controles.png
+!/app-celular2/
+/app-celular2/*
+!/app-celular2/.gitignore
+!/app-celular2/.easignore
+!/app-celular2/*.js
+!/app-celular2/app.example.json
+!/app-celular2/package.json
+!/app-celular2/package-lock.json
+!/app-celular2/eas.json
+!/app-celular2/LICENSE
+!/app-celular2/assets/
+/app-celular2/assets/*
+!/app-celular2/assets/*.png
+!/app-celular2/plugins/
+/app-celular2/plugins/*
+!/app-celular2/plugins/withAndroidCleartextTraffic.js

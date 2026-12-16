@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Controle do Celular",
+    "slug": "app-celular2",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "plugins": [
+      "./plugins/withAndroidCleartextTraffic"
+    ],
+    "android": {
+      "package": "com.controledocelular.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#168A45",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
