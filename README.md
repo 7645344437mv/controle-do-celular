@@ -28,6 +28,8 @@ O gerador do Android usa sua conta do Expo e baixa o APK quando a compilação t
 ## O que dá para fazer
 
 - **Android no PC** — espelhe a tela com scrcpy por USB ou Wi-Fi, ajuste o volume e o brilho e tire capturas.
+- **Séries** — assista a até 60 FPS com reserva automática de áudio e vídeo. Quando a reserva aumenta, o espelhamento reabre e volta à tela cheia se ela já estava ativa.
+- **Amplificar som do celular** — escolha de 100% a 300% em **Controles**. O ajuste afeta apenas o som do celular reproduzido no PC.
 - **PC no Android** — solicite acesso pelo celular e confirme no computador. Com WebRTC, o app transmite vídeo H.264 e o áudio da saída padrão do Windows. O modo JPEG alternativo não inclui som.
 - **Touchpad** — mova a seta com um dedo, role com dois e segure o botão esquerdo ou direito para arrastar.
 - **Mensagens e arquivos** — troque textos e arquivos entre os aparelhos cadastrados.

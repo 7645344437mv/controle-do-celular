@@ -70,13 +70,24 @@ if errorlevel 1 (
     exit /b 1
 )
 
-"%BUILD_ENV%\Scripts\python.exe" -m PyInstaller --noconfirm --clean --onefile --windowed --name "Controle do Dispositivo" --icon "%CD%\controle_dispositivo.ico" --distpath "%TEMP%\controle-do-dispositivo-exe-dist" --workpath "%TEMP%\controle-do-dispositivo-exe-build" --specpath "%TEMP%\controle-do-dispositivo-exe-build" --add-data "%CD%\scrcpy-win64-v5.0.1;scrcpy-win64-v5.0.1" --collect-all pystray --collect-all imageio_ffmpeg --collect-all qrcode --collect-all PIL --collect-all av --collect-all aiortc --collect-all pyaudiowpatch comtrole_do_dispositivo.py
+rem Python 3.15 pode carregar extensoes abi3t como cryptography._rust.
+set "ABI_DLL="
+"%BUILD_ENV%\Scripts\python.exe" -c "import sys; print(sys.base_prefix)" > "%BUILD_ENV%\base-python.txt"
+set /p "BASE_PY="<"%BUILD_ENV%\base-python.txt"
+if exist "%BASE_PY%\abi3t-compat\python3t.dll" set ABI_DLL=--add-binary "%BASE_PY%\abi3t-compat\python3t.dll;."
+"%BUILD_ENV%\Scripts\python.exe" -m PyInstaller %ABI_DLL% --noconfirm --clean --onefile --windowed --name "Controle do Dispositivo" --icon "%CD%\controle_dispositivo.ico" --distpath "%TEMP%\controle-do-dispositivo-exe-dist" --workpath "%TEMP%\controle-do-dispositivo-exe-build" --specpath "%TEMP%\controle-do-dispositivo-exe-build" --add-data "%CD%\scrcpy-win64-v5.0.1;scrcpy-win64-v5.0.1" --collect-all pystray --collect-all imageio_ffmpeg --collect-all qrcode --collect-all PIL --collect-all av --collect-all aiortc --collect-all pyaudiowpatch comtrole_do_dispositivo.py
 if errorlevel 1 (
     echo A geracao do EXE falhou.
     pause
     exit /b 1
 )
 
+start "" /wait "%TEMP%\controle-do-dispositivo-exe-dist\Controle do Dispositivo.exe" --autoteste-video
+if errorlevel 1 (
+    echo Falha no teste de video do EXE. Confira o arquivo controle-teste-video.log na pasta TEMP.
+    pause
+    exit /b 1
+)
 if not exist "EXE - Computador" mkdir "EXE - Computador"
 copy /y "%TEMP%\controle-do-dispositivo-exe-dist\Controle do Dispositivo.exe" "EXE - Computador\Controle do Dispositivo.exe" >nul
 if errorlevel 1 (

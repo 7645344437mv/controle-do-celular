@@ -2,7 +2,8 @@ import ctypes
 import json
 try:
     import video_rtc
-except ImportError:
+except ImportError as erro:
+    erro_video_rtc = erro
     video_rtc = None
 
 from concurrent.futures import ThreadPoolExecutor
@@ -224,7 +225,15 @@ def _desenhar_cursor(imagem, caixa, largura_origem, altura_origem):
 
 def gerar_quadro(largura_max=LARGURA_PADRAO, qualidade=QUALIDADE_PADRAO,
                  regiao=(0.0, 0.0, 1.0, 1.0)):
-    imagem = _executor_captura.submit(_capturar_rapido).result()
+    captura = _executor_captura.submit(_capturar_rapido)
+    try:
+        imagem = captura.result(timeout=1)
+    except (OSError, RuntimeError, ValueError, AttributeError):
+        captura.cancel()
+        imagem = _capturar_imagem()
+    else:
+        if imagem.resize((64, 36), PILImage.Resampling.NEAREST).getbbox() is None:
+            imagem = _capturar_imagem()
     largura_tela, altura_tela = imagem.size
     caixa = (
         int(regiao[0] * largura_tela), int(regiao[1] * altura_tela),

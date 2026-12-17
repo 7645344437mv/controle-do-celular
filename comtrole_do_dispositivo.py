@@ -19,6 +19,8 @@ import webbrowser
 from urllib.parse import urlparse, parse_qs, quote
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import controle_remoto_pc
+import amplificador
+import reserva_series
 import celulares
 import transferencias
 
@@ -815,6 +817,8 @@ controles_celular = []
 processo_scrcpy = None
 destino_scrcpy = None
 audio_scrcpy_ativado = True
+ganho_celular = 1.0
+amplificador_disponivel = True
 reiniciando_scrcpy = False
 janela_controles_rapidos = None
 botoes_print_rapido = []
@@ -835,6 +839,10 @@ QUALIDADES = {
     "melhor": (
         "Máxima", "resolução total · padrão do scrcpy", "para Wi-Fi bom ou cabo USB",
         [],
+    ),
+    "series": (
+        "Séries", "1280 px · 4 Mb/s · até 60 fps", "mais estabilidade com leve atraso nos controles",
+        ["--max-size=1280", "--video-bit-rate=4M", "--max-fps=60"],
     ),
 }
 QUALIDADE_PADRAO = "melhor"
@@ -865,6 +873,7 @@ def salvar_qualidade(chave):
         pass
 
 qualidade_atual = carregar_qualidade()
+nivel_reserva = 0
 AJUSTES_TELA = {
     "preencher": ("Tela: preencher", "stretched"),
     "proporcao": ("Tela: manter proporção", "letterbox"),
@@ -1037,7 +1046,46 @@ buscando = False
 reconectando = False
 
 
-def iniciar_scrcpy(destino):
+def falha_amplificador(processo, erro):
+    def recuperar():
+        global amplificador_disponivel, reiniciando_scrcpy
+        if processo is processo_scrcpy and processo.poll() is None and not reiniciando_scrcpy:
+            amplificador_disponivel = False
+            seletor_ganho.set("100%")
+            seletor_ganho.configure(state="disabled")
+            aplicar_ganho()
+            reiniciando_scrcpy = True
+            atualizar_status(f"Falha na saída de áudio. Voltando ao som normal: {erro}")
+            threading.Thread(target=reiniciar_scrcpy_com_audio, args=(processo, destino_scrcpy),
+                             daemon=True).start()
+    janela.after(0, recuperar)
+
+
+def aplicar_ganho(evento=None):
+    global ganho_celular
+    ganho_celular = int(seletor_ganho.get().rstrip("%")) / 100
+    atualizar_status(f"Som do celular no PC: {ganho_celular:.0%}")
+
+
+def aumentar_reserva(processo, nivel):
+    def aplicar():
+        global nivel_reserva, reiniciando_scrcpy
+        if (qualidade_atual != "series" or processo is not processo_scrcpy
+                or processo.poll() is not None or reiniciando_scrcpy
+                or nivel != nivel_reserva or nivel + 1 >= len(reserva_series.NIVEIS)
+                or not destino_scrcpy or dispositivo_conectado != destino_scrcpy
+                or (gravador is not None and gravador.poll() is None)):
+            return
+        nivel_reserva += 1
+        atualizar_botoes_qualidade()
+        reiniciando_scrcpy = True
+        atualizar_status(f"Aumentando a reserva para {reserva_series.NIVEIS[nivel_reserva]} ms...")
+        threading.Thread(target=reiniciar_scrcpy_com_qualidade,
+                         args=(processo, destino_scrcpy, "series"), daemon=True).start()
+    janela.after(0, aplicar)
+
+
+def iniciar_scrcpy(destino, tela_cheia=False):
     global processo_scrcpy, destino_scrcpy, geracao_conexao, reconectando
 
     if gravador is not None and gravador.poll() is None and destino_scrcpy != destino:
@@ -1055,11 +1103,27 @@ def iniciar_scrcpy(destino):
             "-s",
             destino,
         ]
+        if tela_cheia:
+            comando.append("--fullscreen")
         if not audio_scrcpy_ativado:
             comando.append("--no-audio")
         comando.extend(QUALIDADES[qualidade_atual][3])
+        series = qualidade_atual == "series"
+        nivel = nivel_reserva
+        if series:
+            comando.extend(reserva_series.opcoes(nivel, audio_scrcpy_ativado))
         try:
-            novo = subprocess.Popen(comando, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            def abrir(args, **opcoes):
+                if series:
+                    opcoes.update(stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                return subprocess.Popen(args, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), **opcoes)
+            if audio_scrcpy_ativado and amplificador_disponivel:
+                novo = amplificador.iniciar(comando, abrir, lambda: ganho_celular, falha_amplificador)
+            else:
+                novo = abrir(comando)
+            if series:
+                threading.Thread(target=reserva_series.observar,
+                                 args=(novo, nivel, aumentar_reserva), daemon=True).start()
         except OSError as erro:
             atualizar_status(f"Erro ao iniciar o scrcpy: {erro}")
             return False
@@ -1139,12 +1203,15 @@ def atualizar_botoes_qualidade():
         botao.config(bg=botao._bg, fg=botao._fg,
                      activebackground=ativo, activeforeground=botao._fg)
     _nome, detalhes, dica, _opcoes = QUALIDADES[qualidade_atual]
+    if qualidade_atual == "series":
+        dica = f"Reserva automática: {reserva_series.NIVEIS[nivel_reserva]} ms"
     descricao_qualidade.config(text=f"{detalhes}\n{dica[0].upper() + dica[1:]}")
 
 def reiniciar_scrcpy_com_qualidade(processo_anterior, destino, chave):
     global processo_scrcpy, reiniciando_scrcpy
 
     try:
+        tela_cheia = reserva_series.tela_cheia(processo_anterior.pid)
         if processo_anterior.poll() is None:
             processo_anterior.terminate()
             try:
@@ -1157,7 +1224,7 @@ def reiniciar_scrcpy_com_qualidade(processo_anterior, destino, chave):
             processo_scrcpy = None
 
         if dispositivo_conectado == destino:
-            if iniciar_scrcpy(destino):
+            if iniciar_scrcpy(destino, tela_cheia=tela_cheia):
                 atualizar_status(
                     f"Qualidade aplicada: {QUALIDADES[chave][0].split()[-1]}."
                 )
@@ -1225,12 +1292,13 @@ def alternar_ajuste_tela():
     ).start()
 
 def escolher_qualidade(chave):
-    global qualidade_atual, reiniciando_scrcpy
+    global qualidade_atual, reiniciando_scrcpy, nivel_reserva
 
     if chave == qualidade_atual or reiniciando_scrcpy:
         return
 
     qualidade_atual = chave
+    nivel_reserva = 0
     salvar_qualidade(chave)
     atualizar_botoes_qualidade()
     rotulo = QUALIDADES[chave][0].split()[-1]
@@ -4013,14 +4081,14 @@ linha_qualidade = tk.Frame(sec, bg=COR_CARTAO)
 linha_qualidade.grid(row=1, column=0, columnspan=2, sticky="ew")
 botoes_qualidade = {}
 for _i, _chave in enumerate(QUALIDADES):
-    linha_qualidade.columnconfigure(_i, weight=1, uniform="qualidade")
+    linha_qualidade.columnconfigure(_i % 2, weight=1, uniform="qualidade")
     _botao = Botao(
         linha_qualidade, QUALIDADES[_chave][0],
         lambda chave=_chave: escolher_qualidade(chave)
     )
     _botao.grid(
-        row=0, column=_i, sticky="ew", pady=3,
-        padx=(0 if _i == 0 else 3, 0 if _i == len(QUALIDADES) - 1 else 3)
+        row=_i // 2, column=_i % 2, sticky="ew", pady=3,
+        padx=(0, 3) if _i % 2 == 0 else (3, 0)
     )
     botoes_qualidade[_chave] = _botao
 descricao_qualidade = tk.Label(
@@ -4110,6 +4178,17 @@ adicionar(sec, b_bri_mais, 1, 0)
 adicionar(sec, b_bri_menos, 1, 1)
 botao_audio_scrcpy = Botao(sec, "🔇  Desativar áudio", alternar_audio_scrcpy)
 adicionar(sec, botao_audio_scrcpy, 2, 0, 2)
+painel_som = adicionar(sec, tk.Frame(sec, bg=COR_CARTAO), 3, 0, 2)
+painel_som.columnconfigure(0, weight=1)
+tk.Label(painel_som, text="Amplificar som do celular", bg=COR_CARTAO, fg=COR_TEXTO,
+         font=FONTE_NORMAL).grid(row=0, column=0, sticky="w")
+tk.Label(painel_som, text="100% = volume original no PC", bg=COR_CARTAO, fg=COR_MUDO,
+         font=FONTE_PEQUENA).grid(row=1, column=0, sticky="w")
+seletor_ganho = ttk.Combobox(painel_som, values=("100%", "150%", "200%", "300%"),
+                             state="readonly", width=7, font=FONTE_NORMAL)
+seletor_ganho.current(0)
+seletor_ganho.bind("<<ComboboxSelected>>", aplicar_ganho)
+seletor_ganho.grid(row=0, column=1, rowspan=2, sticky="e", padx=(6, 0))
 
 # NAVEGAÇÃO
 
@@ -4165,6 +4244,23 @@ def criar_atalho_desktop():
 
 
 if getattr(sys, "frozen", False) and os.name == "nt":
+    if "--autoteste-video" in sys.argv:
+        janela.withdraw()
+        try:
+            quadro = controle_remoto_pc.gerar_quadro(1024, 50)
+            imagem = controle_remoto_pc.PILImage.open(io.BytesIO(quadro))
+            if not imagem.getbbox():
+                sys.exit(2)
+            if controle_remoto_pc.video_rtc is None:
+                raise controle_remoto_pc.erro_video_rtc
+            if not _existe(controle_remoto_pc.video_rtc.imageio_ffmpeg.get_ffmpeg_exe()):
+                sys.exit(4)
+        except Exception:
+            import traceback
+            with open(os.path.join(os.environ["TEMP"], "controle-teste-video.log"), "w") as log:
+                traceback.print_exc(file=log)
+            sys.exit(1)
+        sys.exit(0)
     if "--autoteste" in sys.argv:
         janela.update_idletasks()
         janela.destroy()
@@ -4179,6 +4275,9 @@ if _existe(adb):
 
 # Servidor que recebe o app do celular
 iniciar_servidor()
+
+if sys.argv[1:] == ["--reconectar"] and _existe(adb):
+    janela.after(1500, conectar_automaticamente)
 
 # MANTÉM A JANELA ABERTA
 

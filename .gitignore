@@ -8,6 +8,10 @@
 !/controle_remoto_pc.py
 !/video_rtc.py
 !/celulares.py
+!/amplificador.py
+!/reserva_series.py
+!/teste_reserva_series.py
+!/teste_amplificador.py
 !/transferencias.py
 !/teste_transferencias.py
 !/teste_celulares.py

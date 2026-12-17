@@ -56,6 +56,10 @@ Em **Conexão → Celulares salvos → Histórico de IPs**, selecione um endere�
 
 ## 5. Conexão e controles no Windows
 
+Para assistir a vídeos pelo Wi-Fi, escolha **Séries** na aba **Conexão**. O modo limita a imagem a 1280 px, 4 Mb/s e 60 fps e mantém uma pequena reserva de vídeo e áudio para suavizar oscilações da rede. A reserva de vídeo começa em 300 ms e sobe para 500, 800 e 1200 ms quando há três ocorrências de falta de áudio ou descarte de quadros em 35 segundos. O áudio acompanha os ajustes. Cada aumento reabre o espelhamento, com um intervalo de pelo menos 90 segundos entre aumentos. Durante uma gravação, a reserva permanece fixa. Para voltar a 300 ms, selecione outro modo e volte a Séries. Para jogos ou comandos rápidos, volte a **Equilibrado**.
+
+Em **Controles → Amplificar som do celular**, comece em 150% se o som do celular estiver baixo. O padrão é 100%. As outras opções são 200% e 300%. Você pode ajustar a amplificação durante a reprodução sem reiniciar o espelhamento. O limitador suaviza os picos, mas volumes altos ainda podem distorcer. O ajuste vale para a sessão e usa o scrcpy 5 com SDL3 incluído no EXE.
+
 - Selecione um aparelho e clique em **Favoritar** para priorizá-lo em **Conectar automaticamente**. Só um celular pode ser favorito por vez.
 - **Buscar no Wi-Fi** atualiza a lista dos celulares salvos que anunciam a depuração sem fio no IP registrado. O painel também consulta esses anúncios a cada 30 segundos. O indicador Wi-Fi não confirma o pareamento.
 - **Reconectar se o Wi-Fi cair** faz até seis tentativas se o scrcpy informar que perdeu a conexão com o aparelho principal. O programa consulta a porta novamente no mesmo IP. **Desconectar** ou desmarcar a opção cancela a recuperação. Fechar o espelho normalmente não inicia a reconexão.
